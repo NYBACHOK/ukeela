@@ -30,12 +30,24 @@ impl GstOutputWriter {
 
         let (pipeline_str, framerate) = match cfg {
             GstOutputConfig::FakeSink => ("appsrc name=src ! fakesink sync=false".to_owned(), None),
-            GstOutputConfig::Display { .. } => (
-                format!(
-                    "appsrc name=src ! videoconvert{overlay_stage} ! videoconvert ! autovideosink sync=false",
-                ),
-                None,
-            ),
+            GstOutputConfig::Display { .. } => {
+                // macOS: `autovideosink` picks `glimagesink`, which requires a
+                // running NSApplication on the main thread and never opens a
+                // window otherwise; the non-GL `osxvideosink` works from plain
+                // command-line apps.
+                let video_sink = if cfg!(target_os = "macos") {
+                    "osxvideosink"
+                } else {
+                    "autovideosink"
+                };
+
+                (
+                    format!(
+                        "appsrc name=src ! videoconvert{overlay_stage} ! videoconvert ! {video_sink} sync=false",
+                    ),
+                    None,
+                )
+            }
             GstOutputConfig::File { path, fps, .. } => (
                 format!(
                     "appsrc name=src{} ! \
@@ -49,7 +61,7 @@ impl GstOutputWriter {
             GstOutputConfig::Custom { pipeline } => (pipeline, None),
         };
 
-        tracing::info!(pipeline = %pipeline_str, "Opening GStreamer Egress pipine");
+        tracing::info!(pipeline = %pipeline_str, "Opening GStreamer Egress pipeline");
 
         let pipeline = gstreamer::parse::launch(&pipeline_str)
             .context("Failed to create GStreamer output pipeline")?

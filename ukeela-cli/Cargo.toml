@@ -30,6 +30,7 @@ ukeela-middleware-optical-flow-overlay.workspace = true
 ukeela-middleware-optical-flow-pcv.workspace = true
 ukeela-middleware-resize.workspace = true
 ukeela-middleware-stabilization.workspace = true
+ukeela-middleware-tracking.workspace = true
 
 [[bin]]
 name = "ukeela"

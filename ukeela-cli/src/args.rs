@@ -71,6 +71,9 @@ pub struct ProcessingFlags {
     /// Show optical-flow motion vectors on the image
     #[arg(long, global = true, default_value_t = false)]
     pub display_motion_vectors: bool,
+    /// Show the point tracked by the tracking middleware on the image
+    #[arg(long, global = true, default_value_t = false)]
+    pub display_tracked_point: bool,
     /// Use optical-flow-lk Shi-Tomasi detection and Lucas-Kanade tracking (ignores --features-method)
     #[arg(long, global = true, default_value_t = false)]
     pub optical_flow_lk: bool,
@@ -87,6 +90,7 @@ pub struct ProcessingFlags {
 #[derive(Debug, Clone, clap::Subcommand)]
 pub enum CliInputConfig {
     Camera {
+        /// Camera device path on Linux (e.g. `/dev/video0`) or camera index on macOS (e.g. `0`)
         #[arg(required = true)]
         camera_device: String,
         #[arg(long, default_value_t = 30)]

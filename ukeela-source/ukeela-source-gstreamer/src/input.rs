@@ -21,11 +21,29 @@ impl GstInputReader {
     pub fn try_new(cfg: GstInputConfig, frame_pipeline: FramePipeline) -> anyhow::Result<Self> {
         let pipeline = match cfg {
             GstInputConfig::Camera { camera_device, fps } => {
-                format!(
-                    "v4l2src device={camera_device} extra-controls=\"s,auto_exposure=3,exposure_dynamic_framerate=0\" ! \
-     image/jpeg,framerate={fps}/1 ! \
-     jpegdec ! videoconvert ! video/x-raw,format=RGBA ! appsink name=sink sync=false emit-signals=true"
-                )
+                if cfg!(target_os = "macos") {
+                    // macOS has no v4l2: capture through AVFoundation instead.
+                    // The camera is chosen by index and the capture mode is
+                    // constrained to 720p, because unconstrained negotiation
+                    // picks the smallest advertised mode (160x120).
+                    let device_index: i32 = camera_device.parse().map_err(|_| {
+                        anyhow!(
+                            "on macOS the camera is chosen by index, e.g. `camera 0 display` (got {camera_device:?})"
+                        )
+                    })?;
+
+                    format!(
+                        "avfvideosrc device-index={device_index} ! \
+                         video/x-raw,width=1280,height=720 ! videoconvert ! \
+                         video/x-raw,format=RGBA ! appsink name=sink sync=false emit-signals=true"
+                    )
+                } else {
+                    format!(
+                        "v4l2src device={camera_device} extra-controls=\"s,auto_exposure=3,exposure_dynamic_framerate=0\" ! \
+                         image/jpeg,framerate={fps}/1 ! \
+                         jpegdec ! videoconvert ! video/x-raw,format=RGBA ! appsink name=sink sync=false emit-signals=true"
+                    )
+                }
             }
             GstInputConfig::Libcamera { width, height, fps } => format!(
                 "libcamerasrc ae-metering-mode=spot ! video/x-raw,format=NV12,width={},height={},framerate={}/1 ! \
@@ -46,10 +64,10 @@ impl GstInputReader {
             GstInputConfig::Custom { pipeline } => pipeline,
         };
 
-        tracing::info!(pipeline = %pipeline, "Opening GStreamer Ingress pipine");
+        tracing::info!(pipeline = %pipeline, "Opening GStreamer Ingress pipeline");
 
         let pipeline = gstreamer::parse::launch(&pipeline)
-            .context("Failed to create GStreamer input file pipeline")?
+            .with_context(|| format!("Failed to create GStreamer input pipeline: {pipeline}"))?
             .downcast::<gstreamer::Pipeline>()
             .unwrap();
 

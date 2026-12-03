@@ -21,6 +21,9 @@ use ukeela_middleware_optical_flow_pcv::{
 };
 use ukeela_middleware_resize::ResizeMiddleware;
 use ukeela_middleware_stabilization::StabilizationMiddleware;
+use ukeela_middleware_tracking::{
+    overlay::TrackingPointOverlayMiddleware, point::TrackingPointMiddleware,
+};
 
 use crate::args::{FeaturePointsMethod, ProcessingFlags};
 
@@ -38,6 +41,8 @@ define_middleware_dispatch! {
         MotionMatchesOverlay(MotionMatchesOverlayMiddleware),
         MotionEstimation(MotionEstimationMiddleware),
         Stabilization(StabilizationMiddleware),
+        TrackingPoint(TrackingPointMiddleware),
+        TrackingPointOverlay(TrackingPointOverlayMiddleware),
     }
 }
 
@@ -77,6 +82,7 @@ pub(crate) fn build_processing_chain(
         filter_type,
         display_features,
         display_motion_vectors,
+        display_tracked_point,
         optical_flow_lk,
         num_features,
         distance_to_border,
@@ -146,6 +152,16 @@ pub(crate) fn build_processing_chain(
         ));
     }
 
+    middlewares.push(MiddlewareDispatch::TrackingPoint(
+        TrackingPointMiddleware::new(),
+    ));
+
+    if display_tracked_point {
+        middlewares.push(MiddlewareDispatch::TrackingPointOverlay(
+            TrackingPointOverlayMiddleware::new(),
+        ));
+    }
+
     middlewares.push(MiddlewareDispatch::Stabilization(
         StabilizationMiddleware::new(
             display_stabilization,
@@ -177,6 +193,7 @@ mod tests {
             filter_type: FilterType::Bilinear,
             display_features: false,
             display_motion_vectors: false,
+            display_tracked_point: false,
             optical_flow_lk,
             num_features: NonZero::new(100).expect("positive feature count"),
             distance_to_border: 50,
@@ -196,6 +213,8 @@ mod tests {
         assert!(standard_names.contains(&"of_motion_tracking_pcv"));
         assert!(!standard_names.contains(&"of_feature_detection_lk"));
         assert!(!standard_names.contains(&"of_motion_tracking_lk"));
+        assert!(standard_names.contains(&"tracking_point"));
+        assert!(!standard_names.contains(&"tracking_point_overlay"));
 
         let optical_flow_names: Vec<_> = build_processing_chain(flags(true))
             .expect("optical-flow pipeline is valid")
@@ -207,5 +226,20 @@ mod tests {
         assert!(optical_flow_names.contains(&"motion_estimation"));
         assert!(!optical_flow_names.contains(&"of_feature_detection_pcv_fast"));
         assert!(!optical_flow_names.contains(&"of_motion_tracking_pcv"));
+    }
+
+    #[test]
+    fn display_tracked_point_flag_adds_tracking_overlay_middleware() {
+        let mut flags = flags(false);
+        flags.display_tracked_point = true;
+
+        let names: Vec<_> = build_processing_chain(flags)
+            .expect("tracking pipeline is valid")
+            .iter()
+            .map(Middleware::name)
+            .collect();
+
+        assert!(names.contains(&"tracking_point"));
+        assert!(names.contains(&"tracking_point_overlay"));
     }
 }

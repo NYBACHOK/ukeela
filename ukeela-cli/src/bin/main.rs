@@ -37,7 +37,20 @@ fn default_log_level() -> tracing::Level {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn main() -> ! {
+    // GStreamer's video sinks need the AppKit event loop running on the
+    // main thread to open their window, so the application itself moves to
+    // a background thread (what `gst_macos_main()` does for C apps).
+    ukeela_source_gstreamer::run_with_macos_video_display(app_main)
+}
+
+#[cfg(not(target_os = "macos"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    app_main()
+}
+
+fn app_main() -> Result<(), Box<dyn std::error::Error>> {
     let Args {
         input,
         chain_flags,

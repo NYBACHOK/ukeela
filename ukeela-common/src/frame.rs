@@ -72,6 +72,8 @@ pub struct FrameMetadata {
     /// Detected feature locations in feature-scaled pixel coordinates.
     pub feature_points: Vec<KeyPoint>,
     pub similarity_transform: Option<SimilarityTransform>,
+    /// Point tracked across frames in feature-scaled pixel coordinates.
+    pub tracked_point: Option<Point<f32>>,
     pub processing_time: BTreeMap<&'static str, Duration>, // Track time per middleware
 }
 
