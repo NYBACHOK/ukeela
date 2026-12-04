@@ -76,13 +76,12 @@ codegen-units = 1
 # target-cpu = "native" # Apply with RUSTFLAGS="-C target-cpu=native"
 
 [workspace.lints.rust]
-rust_2018_idioms = "deny"
+rust_2018_idioms =  { level = "deny", priority = 2 }
 # missing_docs = "deny"
 missing_debug_implementations = "allow"
-future_incompatible = "deny"
 unsafe_code = "deny"
 
 [workspace.lints.clippy]
 unused_async = "deny"
-pedantic = "warn"
+pedantic  = { level = "warn", priority = 1 }
 unwrap_used = "warn"

@@ -33,3 +33,29 @@ RUSTFLAGS="-C target-cpu=native" cargo run --release -- \
 ```
 
 Use `cargo run -p ukeela-cli -- --help` to see all available sources, outputs, and processing options.
+
+## Streaming over UDP
+
+The `udp` output encodes frames as H.264 (default) or H.265 and streams them over RTP/UDP:
+
+```sh
+RUSTFLAGS="-C target-cpu=native" cargo run --release -- \
+  --scale 25 camera /dev/video0 udp 127.0.0.1 --port 5000 \
+  --optical-flow-lk
+```
+
+Receive the H.264 stream with:
+
+```sh
+gst-launch-1.0 udpsrc port=5000 \
+  caps="application/x-rtp,media=video,clock-rate=90000,encoding-name=H264,payload=96" \
+  ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! autovideosink
+```
+
+For H.265, change the caps and the decode chain:
+
+```sh
+gst-launch-1.0 udpsrc port=5000 \
+  caps="application/x-rtp,media=video,clock-rate=90000,encoding-name=H265,payload=96" \
+  ! rtph265depay ! h265parse ! avdec_h265 ! videoconvert ! autovideosink
+```

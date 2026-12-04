@@ -46,6 +46,59 @@ impl From<FilterType> for fast_image_resize::FilterType {
     }
 }
 
+/// Video codec used by encoded outputs.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, derive_more::Display, clap::ValueEnum)]
+#[display(rename_all = "lowercase")]
+pub enum VideoCodec {
+    #[default]
+    H264,
+    H265,
+}
+
+impl From<VideoCodec> for ukeela_source_gstreamer::VideoCodec {
+    fn from(value: VideoCodec) -> Self {
+        match value {
+            VideoCodec::H264 => Self::H264,
+            VideoCodec::H265 => Self::H265,
+        }
+    }
+}
+
+/// Encoder speed preset; names match the `speed-preset` values accepted by
+/// `x264enc` and `x265enc`.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, derive_more::Display, clap::ValueEnum)]
+#[display(rename_all = "lowercase")]
+pub enum EncoderPreset {
+    #[default]
+    Ultrafast,
+    Superfast,
+    Veryfast,
+    Faster,
+    Fast,
+    Medium,
+    Slow,
+    Slower,
+    Veryslow,
+    Placebo,
+}
+
+impl From<EncoderPreset> for ukeela_source_gstreamer::EncoderPreset {
+    fn from(value: EncoderPreset) -> Self {
+        match value {
+            EncoderPreset::Ultrafast => Self::Ultrafast,
+            EncoderPreset::Superfast => Self::Superfast,
+            EncoderPreset::Veryfast => Self::Veryfast,
+            EncoderPreset::Faster => Self::Faster,
+            EncoderPreset::Fast => Self::Fast,
+            EncoderPreset::Medium => Self::Medium,
+            EncoderPreset::Slow => Self::Slow,
+            EncoderPreset::Slower => Self::Slower,
+            EncoderPreset::Veryslow => Self::Veryslow,
+            EncoderPreset::Placebo => Self::Placebo,
+        }
+    }
+}
+
 #[derive(Debug, Clone, clap::Args)]
 #[clap(next_help_heading = "Processing Options")]
 pub struct ProcessingFlags {
@@ -148,12 +201,30 @@ impl From<CliInputConfig> for GstInputConfig {
 #[derive(Debug, Clone, clap::Subcommand)]
 pub enum CliOutputConfig {
     FakeSink,
-    Display {},
+    Display,
     File {
         #[arg(long, default_value_t = 30)]
         fps: u32,
         #[arg(required = true)]
         path: std::path::PathBuf,
+    },
+    /// Send frames over RTP/UDP, encoded as H.264 or H.265.
+    Udp {
+        /// Destination host (IP address or hostname) of the receiver.
+        #[arg(required = true)]
+        host: String,
+        /// Destination UDP port of the receiver.
+        #[arg(long, default_value_t = 5000)]
+        port: u16,
+        /// Frame rate written into the stream caps.
+        #[arg(long, default_value_t = 30)]
+        fps: u32,
+        /// Codec used to encode the stream.
+        #[arg(long, default_value_t = VideoCodec::H264)]
+        codec: VideoCodec,
+        /// Speed/quality trade-off of the encoder.
+        #[arg(long, default_value_t = EncoderPreset::Ultrafast)]
+        preset: EncoderPreset,
     },
     Custom {
         #[arg(required = true)]
@@ -165,8 +236,21 @@ impl From<CliOutputConfig> for GstOutputConfig {
     fn from(value: CliOutputConfig) -> Self {
         match value {
             CliOutputConfig::FakeSink => Self::FakeSink,
-            CliOutputConfig::Display {} => Self::Display {},
+            CliOutputConfig::Display => Self::Display,
             CliOutputConfig::File { fps, path } => Self::File { fps, path },
+            CliOutputConfig::Udp {
+                host,
+                port,
+                fps,
+                codec,
+                preset,
+            } => Self::Udp {
+                host,
+                port,
+                fps,
+                codec: codec.into(),
+                preset: preset.into(),
+            },
             CliOutputConfig::Custom { pipeline } => Self::Custom { pipeline },
         }
     }
