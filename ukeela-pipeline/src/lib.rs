@@ -138,6 +138,17 @@ impl FramePipeline {
         let _ = self.shutdown_tx.send(());
     }
 
+    /// Waits for the pipeline and every worker holding a shutdown
+    /// subscription to release its resources.
+    ///
+    /// This resolves once *all* shutdown receivers have been dropped, which
+    /// happens when each worker task finishes its cleanup. Receivers obtained
+    /// via [`FramePipeline::subscribe`] also keep this wait open, so callers
+    /// must drop their subscription before awaiting this method, otherwise it
+    /// deadlocks until the internal timeout.
+    ///
+    /// If resources do not release in time, a warning is logged and the
+    /// caller proceeds anyway, abandoning any stuck workers.
     #[inline]
     pub async fn closed(&self) {
         if tokio::time::timeout(Duration::from_secs(5), self.shutdown_tx.closed())
@@ -148,6 +159,11 @@ impl FramePipeline {
         }
     }
 
+    /// Subscribes to the pipeline shutdown broadcast.
+    ///
+    /// The returned receiver must not outlive a call to
+    /// [`FramePipeline::closed`]: shutdown is only considered complete once
+    /// every shutdown receiver, including this one, has been dropped.
     #[inline]
     #[must_use]
     pub fn subscribe(&self) -> broadcast::Receiver<()> {
