@@ -6,7 +6,7 @@ use gstreamer::{
 use ukeela_common::VideoFormat;
 use ukeela_pipeline::{FramePipeline, output::OutputHandle};
 
-use crate::GstOutputConfig;
+use crate::{GstOutputConfig, VideoCodec};
 
 pub struct GstOutputWriter {
     pipeline: gstreamer::Pipeline,
@@ -38,14 +38,41 @@ impl GstOutputWriter {
             ),
             GstOutputConfig::File { path, fps, .. } => (
                 format!(
-                    "appsrc name=src{} ! \
+                    "appsrc name=src ! videoconvert{overlay_stage} ! videoconvert ! \
                      x264enc speed-preset=ultrafast tune=zerolatency ! \
                      h264parse ! mp4mux ! filesink location=\"{}\"",
-                    overlay_stage,
                     path.to_string_lossy(),
                 ),
                 Some(i32::try_from(fps).context("Output frame rate exceeds GStreamer limits")?),
             ),
+            GstOutputConfig::Udp {
+                host,
+                port,
+                fps,
+                codec,
+                preset,
+            } => {
+                let (encoder, parser, payloader) = match codec {
+                    VideoCodec::H264 => (
+                        format!("x264enc speed-preset={preset} tune=zerolatency key-int-max={fps}"),
+                        "h264parse",
+                        "rtph264pay config-interval=-1",
+                    ),
+                    VideoCodec::H265 => (
+                        format!("x265enc speed-preset={preset} tune=zerolatency key-int-max={fps}"),
+                        "h265parse",
+                        "rtph265pay config-interval=-1",
+                    ),
+                };
+                (
+                    format!(
+                        "appsrc name=src{overlay_stage} ! \
+                         videoconvert ! {encoder} ! {parser} ! {payloader} ! \
+                         udpsink host=\"{host}\" port={port} sync=false",
+                    ),
+                    Some(i32::try_from(fps).context("Output frame rate exceeds GStreamer limits")?),
+                )
+            }
             GstOutputConfig::Custom { pipeline } => (pipeline, None),
         };
 
