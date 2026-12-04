@@ -13,6 +13,11 @@ use crate::{
     middleware::build_processing_chain,
 };
 
+/// Exit code reported when the user force-closes the app with a second
+/// Ctrl+C, matching the conventional `128 + SIGINT` shell status.
+const FORCED_SHUTDOWN_EXIT_CODE: i32 = 130;
+const TELEMETRY_INTERVAL: Duration = Duration::from_secs(10);
+
 pub async fn run(
     show_fps: bool,
     input_cfg: GstInputConfig,
@@ -29,14 +34,14 @@ pub async fn run(
             for middleware in middlewares {
                 chain.add_middleware(middleware);
             }
-            FramePipeline::from_chain(chain, Duration::from_secs(60))
+            FramePipeline::from_chain(chain, TELEMETRY_INTERVAL)
         }
         ProcessingType::Multi => {
             let mut chain = SingleProcessingChain::new();
             for middleware in middlewares {
                 chain.add_middleware(middleware);
             }
-            FramePipeline::from_chain(chain, Duration::from_secs(60))
+            FramePipeline::from_chain(chain, TELEMETRY_INTERVAL)
         }
     };
 
@@ -54,8 +59,19 @@ pub async fn run(
         }
         _signal = close_signal.recv() => {}
     }
+    drop(close_signal);
 
     tracing::info!("Waiting for resource cleanup...");
+
+    let _force_shutdown = tokio::spawn(async {
+        match tokio::signal::ctrl_c().await {
+            Ok(()) => {
+                tracing::warn!("Ctrl+C received while shutting down, forcing process exit");
+                std::process::exit(FORCED_SHUTDOWN_EXIT_CODE);
+            }
+            Err(error) => tracing::error!(%error, "Failed to listen for force-shutdown signal"),
+        }
+    });
     pipeline.closed().await;
 
     Ok(())

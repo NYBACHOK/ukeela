@@ -6,5 +6,7 @@
 - ❔ Rayon thred pool? if remove async and tokio
 - ❔ GPU support
 -- ❌ test raw reading from camera and conversion on gpu
+- ❔ ML approach?
+- ❔ bounding box for objects
 
 - Test behaviour on RPI without rayon
