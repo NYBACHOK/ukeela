@@ -12,6 +12,7 @@ use optical_flow_lk::{
 use purecv::core::{KeyPoint, Matrix, Point2f};
 use ukeela_common::{
     Frame, Middleware, MotionMatch, ProcessResult, extensions::lock::AcquireMutexLock,
+    spawn_blocking,
 };
 
 pub mod feature_detection;

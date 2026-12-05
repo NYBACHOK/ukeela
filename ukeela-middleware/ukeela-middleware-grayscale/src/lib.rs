@@ -4,7 +4,7 @@ use purecv::{
     core::Matrix,
     imgproc::{cvt_color_bgr_to_gray, cvt_color_bgra_to_gray, cvt_color_rgba_to_gray},
 };
-use ukeela_common::{Frame, Middleware, ProcessResult, VideoFormat};
+use ukeela_common::{Frame, Middleware, ProcessResult, VideoFormat, spawn_blocking};
 
 #[derive(Debug, Clone, Copy)]
 pub struct GrayscaleMiddleware {}
@@ -58,13 +58,7 @@ impl Middleware for GrayscaleMiddleware {
     }
 
     async fn process_async(&self, frame: Frame) -> ProcessResult {
-        tokio::runtime::Handle::current()
-            .spawn_blocking({
-                let this = *self;
-
-                move || this.process_frame(frame)
-            })
-            .await?
-            .map_err(Into::into)
+        let this = *self;
+        spawn_blocking(move || this.process_frame(frame)).await
     }
 }

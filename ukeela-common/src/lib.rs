@@ -3,4 +3,4 @@ mod frame;
 mod middleware;
 pub mod types;
 
-pub use self::{frame::*, middleware::*};
+pub use self::{extensions::rayon::spawn_blocking, frame::*, middleware::*};

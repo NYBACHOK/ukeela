@@ -9,7 +9,9 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+rayon.workspace = true
 time.workspace = true
+tokio.workspace = true
 
 # Image processing
 image.workspace = true

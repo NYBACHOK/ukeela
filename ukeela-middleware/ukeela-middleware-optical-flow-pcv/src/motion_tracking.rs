@@ -6,6 +6,7 @@ use purecv::{
 };
 use ukeela_common::{
     Frame, Middleware, MotionMatch, ProcessResult, extensions::lock::AcquireMutexLock,
+    spawn_blocking,
 };
 
 #[derive(Debug, Clone)]
@@ -117,14 +118,8 @@ impl Middleware for MotionMatchesMiddleware {
     }
 
     async fn process_async(&self, frame: Frame) -> ProcessResult {
-        tokio::runtime::Handle::current()
-            .spawn_blocking({
-                let this = self.clone();
-
-                move || this.process_frame(frame)
-            })
-            .await?
-            .map_err(Into::into)
+        let this = self.clone();
+        spawn_blocking(move || this.process_frame(frame)).await
     }
 
     fn process(&self, frame: Frame) -> ProcessResult {
