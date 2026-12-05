@@ -97,14 +97,8 @@ impl Middleware for OpticalFlowLkMatchesMiddleware {
     }
 
     async fn process_async(&self, frame: Frame) -> ProcessResult {
-        tokio::runtime::Handle::current()
-            .spawn_blocking({
-                let this = self.clone();
-
-                move || this.process_frame(frame)
-            })
-            .await?
-            .map_err(Into::into)
+        let this = self.clone();
+        spawn_blocking(move || this.process_frame(frame)).await
     }
 
     fn process(&self, frame: Frame) -> ProcessResult {

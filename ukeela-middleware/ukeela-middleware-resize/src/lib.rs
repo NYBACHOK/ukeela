@@ -3,7 +3,8 @@ use std::sync::{Arc, Mutex};
 use anyhow::Context;
 use fast_image_resize::{ResizeAlg, ResizeOptions, Resizer};
 use ukeela_common::{
-    Frame, FrameData, Middleware, ProcessResult, extensions::lock::AcquireMutexLock, types::Percent,
+    Frame, FrameData, Middleware, ProcessResult, extensions::lock::AcquireMutexLock,
+    spawn_blocking, types::Percent,
 };
 
 #[derive(Debug, Clone)]
@@ -66,14 +67,8 @@ impl Middleware for ResizeMiddleware {
     }
 
     async fn process_async(&self, frame: Frame) -> ProcessResult {
-        tokio::runtime::Handle::current()
-            .spawn_blocking({
-                let this = self.clone();
-
-                move || this.process_frame(frame)
-            })
-            .await?
-            .map_err(Into::into)
+        let this = self.clone();
+        spawn_blocking(move || this.process_frame(frame)).await
     }
 
     fn process(&self, frame: Frame) -> ProcessResult {

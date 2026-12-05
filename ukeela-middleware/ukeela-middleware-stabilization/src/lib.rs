@@ -9,7 +9,7 @@ use imageproc::{
 };
 use ukeela_common::{
     Frame, FrameData, Middleware, ProcessResult, SimilarityTransform,
-    extensions::lock::AcquireMutexLock, types::Percent,
+    extensions::lock::AcquireMutexLock, spawn_blocking, types::Percent,
 };
 
 const BLUE_PIXEL: Rgba<u8> = image::Rgba([0, 0, 255, 255]);
@@ -247,14 +247,8 @@ impl Middleware for StabilizationMiddleware {
     }
 
     async fn process_async(&self, frame: Frame) -> ProcessResult {
-        tokio::runtime::Handle::current()
-            .spawn_blocking({
-                let this = self.clone();
-
-                move || this.process_frame(frame)
-            })
-            .await?
-            .map_err(Into::into)
+        let this = self.clone();
+        spawn_blocking(move || this.process_frame(frame)).await
     }
 
     fn process(&self, frame: Frame) -> ProcessResult {

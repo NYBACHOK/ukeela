@@ -1,5 +1,5 @@
 use purecv::features2d::{FastFeatureDetector, FastType};
-use ukeela_common::{Frame, Middleware, ProcessResult};
+use ukeela_common::{Frame, Middleware, ProcessResult, spawn_blocking};
 
 use super::FeatureDetectionConfig;
 
@@ -59,14 +59,8 @@ impl Middleware for FastFeatureDetectionMiddleware {
     }
 
     async fn process_async(&self, frame: Frame) -> ProcessResult {
-        tokio::runtime::Handle::current()
-            .spawn_blocking({
-                let this = self.clone();
-
-                move || this.process_frame(frame)
-            })
-            .await?
-            .map_err(Into::into)
+        let this = self.clone();
+        spawn_blocking(move || this.process_frame(frame)).await
     }
 
     fn process(&self, frame: Frame) -> ProcessResult {

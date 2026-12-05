@@ -2318,7 +2318,9 @@ dependencies = [
  "anyhow",
  "image",
  "purecv",
+ "rayon",
  "time",
+ "tokio",
 ]
 
 [[package]]
